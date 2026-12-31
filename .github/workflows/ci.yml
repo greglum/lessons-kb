@@ -1,0 +1,55 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest]
+        python-version: ["3.10", "3.12", "3.14"]
+        include:
+          # There is no Python 3.9 for Ubuntu 26.04, which ubuntu-latest stands for.
+          - os: ubuntu-24.04
+            python-version: "3.9"
+          - os: macos-latest
+            python-version: "3.9"
+          - os: macos-latest
+            python-version: "3.14"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python-version }}
+      - run: python -m pip install -e . pytest
+      - run: python -m pytest tests/
+      - name: Run the README demo in a temporary folder
+        shell: bash
+        run: |
+          set -euo pipefail
+          unset KB_JSONL
+          demo=$(mktemp -d)
+          cp -R examples/demo-home "$demo/home"
+          export HOME="$demo" KB_HOME="$demo/home" KB_STATE="$demo/state"
+          git init -q "$demo/ledger"
+          kb init "$demo/ledger" --repo acme/ledger
+          kb build
+          kb ask "bounded batch reads" --repo acme/ledger
+          kb pre-edit src/ledger/reader.py --repo acme/ledger
+          mkdir -p "$demo/ledger/src/ledger"
+          echo 'rows = conn.execute("SELECT * FROM entries").fetchall()' > "$demo/ledger/src/ledger/reader.py"
+          git -C "$demo/ledger" add src
+          git -C "$demo/ledger" diff --cached --no-color --src-prefix=a/ --dst-prefix=b/ |
+            kb match --stdin --repo acme/ledger | tee "$demo/found"
+          grep -F "ANTIPATTERN-acme-ledger-412" "$demo/found"   # the closed PR
+          grep -F "L001" "$demo/found"                          # the lesson
+          grep -F "READER-BATCH-TEST" "$demo/found"             # the missing test

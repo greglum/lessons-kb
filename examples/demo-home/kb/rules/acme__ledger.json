@@ -1,0 +1,28 @@
+{
+  "repo": "acme/ledger",
+  "checks": [
+    {
+      "id": "READER-BATCH-TEST",
+      "language": "python",
+      "path": "^src/ledger/reader\\.py$",
+      "added": "\\.execute\\(|\\.fetch(?:all|many|one)\\(",
+      "unless_changed": "^tests/test_reader\\.py$",
+      "severity": "medium",
+      "title": "Reader queries need a test that crosses a batch boundary",
+      "check": "Test with more rows than one batch and check that every id is returned once.",
+      "citation": "lesson 1"
+    }
+  ],
+  "closed_prs": [
+    {
+      "id": "acme-ledger-412",
+      "pr_number": 412,
+      "closed": "2026-12-22",
+      "path": "^src/ledger/reader\\.py$",
+      "symbols": "fetchall|select \\*",
+      "title": "Unbounded ledger scan",
+      "reason": "It loaded every entry into memory and failed on a full ledger.",
+      "replacement": "Page by id with a LIMIT, as in lesson 1."
+    }
+  ]
+}
